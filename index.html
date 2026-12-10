@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda y Clientes</title>
+<meta name="claude:search" content="Aplicación de agenda y base de datos de clientes. Permite agendar sesiones por día y hora, y guardar fichas de clientes con teléfono, objetivo, lesiones y notas. Se ve como una agenda diaria con una pestaña de clientes con buscador.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#6a7380;--bd:#e1e5ea;--ac:#1f6feb;--act:#fff;--dg:#c93a3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--card:#1b2028;--tx:#eceff4;--mut:#98a2b0;--bd:#2c3340;--ac:#5a9bff;--act:#0b1220;--dg:#ff7b7b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151a;--card:#1b2028;--tx:#eceff4;--mut:#98a2b0;--bd:#2c3340;--ac:#5a9bff;--act:#0b1220;--dg:#ff7b7b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+.tab,.btn{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:9px 14px;cursor:pointer}
+.tab.on,.btn.pri{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.btn.del{color:var(--dg)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar .grow{flex:1}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px 11px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.day{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:6px 2px;text-align:center;cursor:pointer;font-size:13px}
+.day.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.day b{display:block;font-size:16px}
+.day i{display:block;font-style:normal;font-size:11px;min-height:14px;opacity:.8}
+.item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.item .t{font-weight:600}
+.item .s{color:var(--mut);font-size:14px;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
+.empty{color:var(--mut);text-align:center;padding:28px 0}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);width:min(94vw,460px);max-height:90vh;overflow:auto;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.note{font-size:13px;color:var(--mut);margin:0 0 10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main id="app" class="hide">
+<h1>Agenda y Clientes <button class="btn" id="out" style="float:right;font-size:13px;padding:5px 10px">Salir</button></h1>
+<p class="note hide" id="warn"></p>
+<div class="tabs"><button class="tab on" data-v="ag">Agenda</button><button class="tab" data-v="cl">Clientes</button></div>
+
+<section id="ag">
+  <div class="bar">
+    <button class="btn" id="prev">‹</button>
+    <input type="date" id="dt" class="grow">
+    <button class="btn" id="next">›</button>
+    <button class="btn" id="today">Hoy</button>
+  </div>
+  <div class="week" id="week"></div>
+  <div class="bar"><button class="btn pri" id="addS">+ Sesión</button></div>
+  <div id="sl"></div>
+</section>
+
+<section id="cl" class="hide">
+  <div class="bar"><input id="q" placeholder="Buscar cliente…" class="grow"><button class="btn pri" id="addC">+ Cliente</button></div>
+  <div id="cll"></div>
+</section>
+</main>
+<div id="login" style="max-width:360px;margin:12vh auto;padding:16px"><h1>Agenda y Clientes</h1><label>Correo</label><input id="lE" type="email" value="b.vivacetaf@gmail.com" autocomplete="username"><label>Contraseña</label><input id="lP" type="password" autocomplete="current-password"><p class="note" id="lM"></p><button class="btn pri" id="lg">Entrar</button></div>
+
+<dialog id="dS"><form method="dialog" id="fS" onsubmit="return false">
+  <b id="tS">Sesión</b>
+  <label>Cliente</label><select id="sC"></select>
+  <label>Fecha</label><input type="date" id="sD">
+  <div class="bar" style="margin-top:12px"><button class="btn" id="sP" type="button">No pagó</button><input type="number" id="sV" min="0" step="any" placeholder="Valor" class="grow hide"></div>
+  <div class="acts"><button class="btn del hide" id="sDel" type="button">Borrar</button><button class="btn" id="sX" type="button">Cancelar</button><button class="btn pri" id="sOk" type="button">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dC"><form method="dialog" id="fC" onsubmit="return false">
+  <b id="tC">Cliente</b>
+  <label>Nombre</label><input id="cN">
+  <div class="row"><div><label>Teléfono</label><input id="cP" type="tel"></div><div><label>Correo</label><input id="cE" type="email"></div></div>
+  <p class="note" id="cInfo"></p>
+  <div id="cHist"></div>
+  <div class="acts"><button class="btn del hide" id="cDel" type="button">Borrar</button><button class="btn" id="cX" type="button">Cancelar</button><button class="btn pri" id="cOk" type="button">Guardar</button></div>
+</form></dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+// PEGA AQUÍ la configuración de tu app web de Firebase
+const firebaseConfig={apiKey:"AIzaSyA93EP7aiHw8GweJEPyc3BfxK6zC93o-FE",authDomain:"registro-1-99bc7.firebaseapp.com",projectId:"registro-1-99bc7",appId:"1:926796875892:web:04c996e888a9622099e921"};
+(function(){
+var $=function(i){return document.getElementById(i)};
+var items={}, col=null, ls=false, uid='local';
+var cur=today();
+function today(){var d=new Date();return fmt(d)}
+function fmt(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parse(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return fmt(d)}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function nid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function clients(){return Object.keys(items).filter(function(k){return items[k].t==='c'}).map(function(k){return items[k]}).sort(function(a,b){return a.n.localeCompare(b.n,'es')})}
+function sessions(){return Object.keys(items).filter(function(k){return items[k].t==='s'}).map(function(k){return items[k]})}
+function cname(id){var c=items[id];return c?c.n:'(cliente borrado)'}
+function payText(s){return s.pg?('Pagó'+((s.v!=null&&s.v!=='')?' · $'+Number(s.v).toLocaleString('es-CL'):'')):'No pagó'}
+
+// ---- Firebase ----
+var auth=null,unsub=null;
+function save(o){items[o.id]=o;render();setDoc(doc(col,o.id),o).catch(function(){warn('No se pudo guardar.')})}
+function remove(id){delete items[id];render();deleteDoc(doc(col,id)).catch(function(){warn('No se pudo borrar.')})}
+function warn(m){var w=$('warn');w.textContent=m;w.classList.remove('hide')}
+var SEED=["Tomas Ramirez", "Joaquin Enriquez", "Sergio Muñoz", "Enzo Morello", "Diego Poblete Ale", "Florencia Zapata", "Barbara Piantini", "Emiliano Igarategui", "Fabrizio Manzo", "Mateo Cabrera", "Jose Poblete", "Vicente Perez", "Jairo Neira", "Joaquin Yarur", "Lionel Muñoz", "Esteban Ochoa", "Basti (Nico)", "Ricardo Espinoza", "Emiliano Bressan", "Emiliano Morales", "Bastian Diaz", "Hector Leon", "Joaquin Soto", "Nicolas Rodriguez", "Maria Paz", "Agustin Morales", "Hector Leon Carvajal", "Franco Caceres", "Federico Wienecke", "Benjamin Gonzalez", "Christian Fernandez", "Bastian Torres", "Pablo Filippa", "Caro Leon", "Fausto Grillo", "Belen Cervera", "Benjamin Vivaceta", "Agustin Cruces", "Sergio Ulloa", "Pedro Reyes", "Vicente Zapata"];
+var seeded=false;
+function seedOnce(){
+  if(seeded||items['_seed'])return;seeded=true;
+  SEED.forEach(function(n,i){var o={id:'c_seed_'+i,t:'c',n:n,p:'',e:''};items[o.id]=o;setDoc(doc(col,o.id),o).catch(function(){})});
+  setDoc(doc(col,'_seed'),{t:'m',at:Date.now()}).catch(function(){});
+  items['_seed']={id:'_seed',t:'m'};render();
+}
+function init(){
+  var app=initializeApp(firebaseConfig);var db=getFirestore(app);auth=getAuth(app);col=collection(db,'agenda_clientes');
+  onAuthStateChanged(auth,function(u){
+    if(u){
+      $('login').classList.add('hide');$('app').classList.remove('hide');
+      unsub=onSnapshot(col,function(snap){var n={};snap.forEach(function(d){var v=d.data();if(v&&v.t)n[d.id]=Object.assign({},v,{id:d.id})});items=n;render();if(!snap.metadata.fromCache)seedOnce()},function(e){warn('Error al leer los datos: '+(e&&e.code||e))});
+    }else{
+      if(unsub)unsub();items={};$('app').classList.add('hide');$('login').classList.remove('hide');
+    }
+  });
+  render();
+}
+$('lg').onclick=function(){
+  $('lM').textContent='';
+  signInWithEmailAndPassword(auth,$('lE').value.trim(),$('lP').value).catch(function(e){$('lM').textContent='Error: '+(e&&e.code||e)});
+};
+$('out').onclick=function(){signOut(auth)};
+
+// ---- vistas ----
+document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===b)});
+  $('ag').classList.toggle('hide',b.dataset.v!=='ag');$('cl').classList.toggle('hide',b.dataset.v!=='cl');
+}});
+$('prev').onclick=function(){cur=addDays(cur,-1);render()};
+$('next').onclick=function(){cur=addDays(cur,1);render()};
+$('today').onclick=function(){cur=today();render()};
+$('dt').onchange=function(){if(this.value){cur=this.value;render()}};
+$('q').oninput=renderClients;
+
+function render(){renderWeek();renderSessions();renderClients()}
+
+function renderWeek(){
+  $('dt').value=cur;
+  var d=parse(cur),dow=(d.getDay()+6)%7,start=addDays(cur,-dow),w=$('week');w.textContent='';
+  var names=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],all=sessions();
+  for(var i=0;i<7;i++){(function(i){
+    var ds=addDays(start,i),n=all.filter(function(s){return s.d===ds}).length;
+    var b=el('div','day'+(ds===cur?' on':''));
+    b.appendChild(el('span',null,names[i]));b.appendChild(el('b',null,String(parse(ds).getDate())));b.appendChild(el('i',null,n?n+(n===1?' ses.':' ses.'):''));
+    b.onclick=function(){cur=ds;render()};w.appendChild(b);
+  })(i)}
+}
+
+function renderSessions(){
+  var box=$('sl');box.textContent='';
+  var list=sessions().filter(function(s){return s.d===cur}).sort(function(a,b){return cname(a.c).localeCompare(cname(b.c),'es')});
+  if(!list.length){box.appendChild(el('div','empty','Sin sesiones este día.'));return}
+  list.forEach(function(s){
+    var it=el('div','item');
+    it.appendChild(el('div','t',cname(s.c)));
+    it.appendChild(el('div','s',payText(s)));
+    it.onclick=function(){openS(s)};box.appendChild(it);
+  });
+}
+
+function renderClients(){
+  var box=$('cll');box.textContent='';
+  var q=($('q').value||'').toLowerCase().trim();
+  var list=clients().filter(function(c){return !q||(c.n+' '+(c.p||'')+' '+(c.e||'')).toLowerCase().indexOf(q)>=0});
+  if(!list.length){box.appendChild(el('div','empty',clients().length?'Sin resultados.':'Aún no hay clientes.'));return}
+  list.forEach(function(c){
+    var it=el('div','item');it.appendChild(el('div','t',c.n));
+    var sub=[c.p,c.e].filter(Boolean).join(' · ');
+    if(sub)it.appendChild(el('div','s',sub));
+    var cs2=sessions().filter(function(s){return s.c===c.id});
+    it.appendChild(el('div','s','Sesiones: '+cs2.length+' · Pagadas: '+cs2.filter(function(s){return s.pg}).length));
+    it.onclick=function(){openC(c)};box.appendChild(it);
+  });
+}
+
+// ---- sesión ----
+var editS=null,paid=false;
+function setPaid(b){paid=!!b;$('sP').textContent=paid?'Sí pagó':'No pagó';$('sP').classList.toggle('pri',paid);$('sV').classList.toggle('hide',!paid)}
+function openS(s){
+  var cs=clients();
+  if(!cs.length){openC(null);return}
+  editS=s||null;
+  var sel=$('sC');sel.textContent='';
+  cs.forEach(function(c){var o=el('option',null,c.n);o.value=c.id;sel.appendChild(o)});
+  $('tS').textContent=s?'Editar sesión':'Nueva sesión';
+  sel.value=s?s.c:cs[0].id;
+  $('sD').value=s?s.d:cur;setPaid(s&&s.pg);$('sV').value=(s&&s.v!=null)?s.v:'';
+  $('sDel').classList.toggle('hide',!s);
+  $('dS').showModal();
+}
+$('addS').onclick=function(){openS(null)};
+$('sX').onclick=function(){$('dS').close()};
+$('sOk').onclick=function(){
+  if(!$('sC').value||!$('sD').value)return;
+  save({id:editS?editS.id:nid('s_'),t:'s',c:$('sC').value,d:$('sD').value,pg:paid,v:(paid&&$('sV').value!=='')?+$('sV').value:null});
+  cur=$('sD').value;render();$('dS').close();
+};
+$('sP').onclick=function(){setPaid(!paid);if(paid)$('sV').focus()};
+$('sDel').onclick=function(){if(editS){remove(editS.id);$('dS').close()}};
+
+// ---- cliente ----
+var editC=null;
+function openC(c){
+  editC=c||null;
+  $('tC').textContent=c?'Editar cliente':'Nuevo cliente';
+  $('cN').value=c?c.n:'';$('cP').value=c?c.p||'':'';$('cE').value=c?c.e||'':'';
+  var hs=c?sessions().filter(function(s){return s.c===c.id}).sort(function(a,b){return (b.d+(b.h||'')).localeCompare(a.d+(a.h||''))}):[];
+  $('cInfo').textContent=c?('Sesiones: '+hs.length+' · Pagadas: '+hs.filter(function(s){return s.pg}).length+(hs.length?' (toca una para editarla)':'')):'';
+  var hb=$('cHist');hb.textContent='';
+  hs.forEach(function(s){var it=el('div','item');it.appendChild(el('div','t',s.d));it.appendChild(el('div','s',payText(s)));it.onclick=function(){$('dC').close();openS(s)};hb.appendChild(it)});
+  $('cDel').classList.toggle('hide',!c);
+  $('dC').showModal();
+}
+$('addC').onclick=function(){openC(null)};
+$('cX').onclick=function(){$('dC').close()};
+$('cOk').onclick=function(){
+  var n=$('cN').value.trim();if(!n){$('cN').focus();return}
+  save({id:editC?editC.id:nid('c_'),t:'c',n:n,p:$('cP').value.trim(),e:$('cE').value.trim()});
+  $('dC').close();
+};
+$('cDel').onclick=function(){
+  if(!editC)return;
+  if($('cDel').dataset.ask!=='1'){$('cDel').dataset.ask='1';$('cDel').textContent='¿Seguro? Tocar otra vez';return}
+  $('cDel').dataset.ask='';$('cDel').textContent='Borrar';
+  sessions().filter(function(s){return s.c===editC.id}).forEach(function(s){remove(s.id)});
+  remove(editC.id);$('dC').close();
+};
+$('dC').addEventListener('close',function(){$('cDel').dataset.ask='';$('cDel').textContent='Borrar'});
+
+init();
+})();
+</script>
+</body>
+</html>
